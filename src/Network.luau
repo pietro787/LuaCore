@@ -1,10 +1,16 @@
+export type Network = {
+    GenerateOrder:(root:Folder?) -> (),
+    SetNetworkRoot:(folder:Folder) -> (), 
+    OnStart:(callback:()->()) -> ()
+}
+
 local Network = {}
 
 local RunService = game:GetService("RunService")
 
 local Output = require("./Output")
 
-local loadOrder = {}
+local loadOrder:{string} = {}
 local callbacks = {}
 local loaded = false
 
@@ -20,14 +26,16 @@ local function ExecuteStart()
     end
 end
 
-function Network.GenerateOrder(root:Folder?)
-    if RunService:IsClient() then return end
-    if next(loadOrder) then return end
+function Network.GenerateOrder(root:Folder?):{string}
+    if RunService:IsClient() then return {} end
+    if next(loadOrder) then return loadOrder end
     if not rootFolder and root then
+        print("setting root by net generator")
         rootFolder = root
     end
 
-    if root then
+    if rootFolder then
+        table.clear(loadOrder)
         for _, module in rootFolder:GetChildren() do
             if not module:IsA("ModuleScript") then continue end
             local sucess, err = pcall(require, module)
@@ -41,14 +49,17 @@ function Network.GenerateOrder(root:Folder?)
         end
 
         ExecuteStart()
+        return loadOrder
     else
-        Output.Warn("root is nil", "Network")
+        Output.Warn(" (GenerateOrder) root is nil", "Network")
     end
+
+    return {}
 end
 
-function Network.SetRoot(folder:Folder)
-    if typeof(folder) ~= "Folder" then return end
-    if not folder:IsA("Folder") then return end
+function Network.SetNetworkRoot(folder:Folder)
+    if typeof(folder) ~= "Instance" then Output.Warn(" (GenerateOrder) root must be a instance", "Network"); return end
+    if not folder:IsA("Folder") then Output.Warn(" (GenerateOrder) root must be a folder", "Network"); return end
 
     rootFolder = folder
 end
@@ -69,7 +80,7 @@ function Network.Init()
 
         Event.OnServerEvent:Connect(function(player: Player, ...)
             if not rootFolder then
-                Output.Warn("root is nil", "Network")
+                Output.Warn("(Event) root is nil", "Network")
                 return
             end
 
@@ -89,14 +100,15 @@ function Network.Init()
         end
 
         Event:FireServer()
-        Event.OnClientEvent:Connect(function(order)
-            if typeof(loadOrder) ~= "table" then return end
-            if next(loadOrder) then return end
+        Event.OnClientEvent:Connect(function(order) 
+            if typeof(order) ~= "table" then return end
             if not rootFolder then 
-                Output.Warn("root is nil", "Network")
+                Output.Warn("(Event) root is nil", "Network")
+                print("net", rootFolder)
                 return 
             end
 
+            table.clear(loadOrder)
             for _, packetName in order do
                 if typeof(packetName) ~= "string" then continue end
 

@@ -19,7 +19,7 @@ end
 type LuaCoreType = {
     CreateUI:(LuaCoreType, callback:Interface.BuildFunction, vide:any) -> (Interface.ClassType),
     Tag:(LuaCoreType, tagName:string) -> (),
-} & Bootloader.PublicFunctions & (folder:Folder?) -> ()
+} & Bootloader.PublicFunctions & Network.Network & (folder:Folder?) -> ()
 
 return (setmetatable(LuaCore, {
     __index = function(_, index)

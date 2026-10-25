@@ -4,5 +4,5 @@ Framework pessoal meu :)
 
 Wally:
 ```
-LuaCore = "pietro787/luacore@1.2.1"
+LuaCore = "pietro787/luacore@1.2.4"
 ``` 

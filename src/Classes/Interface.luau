@@ -31,7 +31,7 @@ Interface.__index = Interface
 
 local RunService = game:GetService("RunService")
 
-local Output = require("../Output.luau")
+local Output = require("../Output")
 
 function Interface.new(vide)
     local NewInterface = {}

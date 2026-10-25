@@ -32,6 +32,7 @@ local uiStarted = false
 local bootOrder:{[string]:number} = {}
 local excludedPaths:{[string]:Folder|ModuleScript} = {}
 const PublicFunctions = {
+    "Start",
     "SetModuleOrder",
     "GetStatus",
     "SetRoot",
@@ -181,6 +182,7 @@ function Bootloader.Start(folder:Folder?)
         debug.profilebegin(info.Name.. " require")
         local requireSuccess, module = pcall(require, info.Module)
 
+        --warn("require "..info.Name)
         if not requireSuccess then
             Output.Error(module, true, info.Name.." require")
             debug.profileend()
@@ -303,14 +305,14 @@ function Bootloader.StartUIs(uiModules:{[number]:{Build:Interface.ClassType, Nam
 end
 
 return setmetatable({}, {
-    __index = function(_, index)
+    __index = function(_, index):any?
         if started and not table.find(AllowAfterStart, index) then
             Output.Warn("Bootloader has already started")
-            return function() end
+            return 
         end
 
         if not table.find(PublicFunctions, index) then
-            return function() end
+            return
         end
         
         return Bootloader[index]
