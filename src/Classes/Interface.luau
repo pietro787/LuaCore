@@ -4,7 +4,7 @@ type Cleanup = (()->() | RBXScriptConnection) -> ()
 export type BuildFunction = (() -> ()) -> (GuiBase2d)
 
 export type Vide = {
-    root:<T...> ((()->()) -> T...) -> (() -> (), T...),
+    root:<T...> ((() -> ()) -> T...) -> (() -> (), T...),
     source: <T>(T) -> Source<T>,
     cleanup:Cleanup,
     create:(className:string) -> ((properties:{[string|number]:any}) -> (GuiBase2d)),
@@ -17,12 +17,14 @@ export type ClassType = {
     Create:(ClassType, callback:BuildFunction, vide:Vide?) -> (ClassType),
     GetCopy:(ClassType) -> (GuiBase2d?),
     SetVide:(ClassType, vide:Vide) -> (),
+    Execute:(ClassType) -> (),
     
     _BuildFunction:(BuildFunction)?,
     _Instance:GuiBase2d?,
     _HasVide:boolean,
     _Vide:Vide?,
     _Cleanup:(() -> ())?,
+    _Executed:boolean,
     __index:ClassType
 }
 
@@ -42,6 +44,7 @@ function Interface.new(vide)
     NewInterface._Instance = nil
     NewInterface._BuildFunction = nil
     NewInterface._Cleanup = nil
+    NewInterface._Executed = false
 
     return (NewInterface::any) :: ClassType
 end
@@ -53,55 +56,54 @@ end
 function Interface:Create(callback, vide)
     if self._Cleanup then
         self._Cleanup()
+        self._Cleanup = nil
     end
 
     if not self._Vide and vide then
         self._Vide = vide
     end
     
-    if RunService:IsStudio() and not RunService:IsRunning() then
-        self._BuildFunction = callback
-        return self
-    end
-
-    if self._Vide then
-        if not RunService:IsRunning() then
-            self._BuildFunction = callback
-            return self
-        end
-
-        local cleanup = self._Vide.root(function(_cleanup)
-            self._Vide.cleanup(function()
-                if self._Instance then
-                    self._Instance:Destroy()
-                end
-
-                self._BuildFunction = nil
-                self._Cleanup = nil
-            end)
-
-            local sucess, interface = pcall(callback, _cleanup)
-            if not sucess and typeof(interface) == "string" then
-                Output.Warn("Interface callback error. "..interface)
-                _cleanup()
-                return
-            end
-
-            if typeof(interface) == "Instance" and interface:IsA("GuiBase2d") then
-                self._Instance = interface
-                self._BuildFunction = callback
-            else
-                Output.Warn("Interface callback must return a 'GuiBase2D'")
-                _cleanup()
-            end
-        end)
-
-        self._Cleanup = cleanup
-    end
-
+    self._BuildFunction = callback
     return self
 end
 
+function Interface:Execute()
+    if not self._Vide then return end
+    if not self._BuildFunction then return end
+    if self._Executed then return end
+
+    if self._Cleanup then
+        self._Cleanup()
+    end
+
+    local cleanup = self._Vide.root(function(_cleanup)
+        self._Vide.cleanup(function()
+            if self._Instance then
+                self._Instance:Destroy()
+            end
+
+            self._BuildFunction = nil
+            self._Cleanup = nil
+        end)
+
+        local sucess, interface = pcall(self._BuildFunction, _cleanup)
+        if not sucess and typeof(interface) == "string" then
+            Output.Warn("Interface callback error. "..interface)
+            _cleanup()
+            return
+        end
+
+        if typeof(interface) == "Instance" and interface:IsA("GuiBase2d") then
+            self._Instance = interface
+            self._BuildFunction = self._BuildFunction
+        else
+            Output.Warn("Interface callback must return a 'GuiBase2D'")
+            _cleanup()
+        end
+    end)
+
+    self._Cleanup = cleanup
+end
 
 function Interface:GetCopy()
     if self._BuildFunction then

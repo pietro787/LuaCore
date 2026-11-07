@@ -6,7 +6,7 @@ const Preset = RunService:IsServer() and "SERVER" or "CLIENT"
 
 function Output.Warn(msg:string, callerName:string?)
     local body = (callerName or "") .." warn, "
-	warn("[LUACORE-"..Preset.."] ".. (callerName and body or "").. msg)
+	warn(debug.traceback("[LUACORE-"..Preset.."] ".. (callerName and body or "").. msg))
 end
 
 function Output.Error(msg:string, fake:boolean?, callerName:string?)
@@ -20,7 +20,7 @@ function Output.Error(msg:string, fake:boolean?, callerName:string?)
         return
 	end
 
-    error("[LUACORE-"..Preset.."] ".. (callerName and body or "").. msg)
+   error(debug.traceback("[LUACORE-"..Preset.."] ".. (callerName and body or "").. msg))
 end
 
 return Output

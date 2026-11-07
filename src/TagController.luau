@@ -11,4 +11,8 @@ function TagController:Tag(name:string)
     return NewComponenteHelper
 end
 
+function TagController.Init()
+    
+end
+
 return TagController

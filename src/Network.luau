@@ -92,6 +92,7 @@ function Network.Init()
             Event:FireClient(player, Network.GenerateOrder())
         end)
     else
+        local received = false
         Event = script.Parent:WaitForChild("RemoteEvent", 15)
 
         if not Event or not Event:IsA("RemoteEvent") then
@@ -100,11 +101,10 @@ function Network.Init()
         end
 
         Event:FireServer()
-        Event.OnClientEvent:Connect(function(order) 
+        Event.OnClientEvent:Once(function(order) 
             if typeof(order) ~= "table" then return end
             if not rootFolder then 
                 Output.Warn("(Event) root is nil", "Network")
-                print("net", rootFolder)
                 return 
             end
 
@@ -124,8 +124,23 @@ function Network.Init()
                 table.insert(loadOrder, module.Name)
             end
 
+            received = true
             ExecuteStart()
         end)
+        
+        local MaxTokens = 10
+        local DelayPerToken = 0.1
+        local Tokens = MaxTokens
+
+        while not received do
+            if Tokens < 1 then
+                Output.Error("Order event took too long ("..tostring(MaxTokens * DelayPerToken).."s)", false, "Network")
+                break 
+            end
+
+            Tokens -= 1
+            task.wait(DelayPerToken) 
+        end
     end
 end
 

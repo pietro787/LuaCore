@@ -133,7 +133,9 @@ function Bootloader.MapModules():{ModuleInfo}
     for _, module in root:GetDescendants() do
         local name = module.Name
         if module and module:IsA("ModuleScript") then
+            if module:IsDescendantOf(script.Parent::Instance) then continue end
             if IsExcluded(module) then continue end
+            
             table.insert(modules, {
                 Name = name,
                 Priority = math.max(bootOrder[name] or 1, 1),
@@ -193,7 +195,7 @@ function Bootloader.Start(folder:Folder?)
             debug.profileend()
             continue
         end
-        
+
         debug.profileend()
 
         if module.Load and typeof(module.Load) == "function" then
@@ -276,6 +278,7 @@ function Bootloader.StartUIs(uiModules:{[number]:{Build:Interface.ClassType, Nam
 
             for _, module in uiModules do
                 local moduleInterface = module.Build
+                moduleInterface:Execute()
 
                 if not moduleInterface._Instance then
                     WaitFor(function(instance)
