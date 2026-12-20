@@ -7,6 +7,19 @@ export type PublicFunctions = {
     SetRoot:(root:Folder) -> ()
 }
 
+type LifeCycleFunction = {
+    RunAsync:boolean,
+    Priority:number,
+    Name:string
+}
+
+type LoadedModule = {
+    LoadFailed:boolean,
+    Module:{[any]:any},
+    Name:string,
+    Priority:number
+}
+
 type ModuleInfo = {
     Name:string,
     Module:ModuleScript,
@@ -25,22 +38,32 @@ local Vide = require("./libs/vide") :: Interface.Vide
 local WaitForDescendant = require("./Utils/WaitForDescendant")
 local WaitFor = require("./Utils/WaitFor")
 local Network = require("./Network")
+local AllowList = require("./Utils/AllowList")
+local ThreadKiller = require("./Utils/ThreadKiller")
 
 local started = false
 local uiStarted = false
 
 local bootOrder:{[string]:number} = {}
 local excludedPaths:{[string]:Folder|ModuleScript} = {}
-const PublicFunctions = {
-    "Start",
-    "SetModuleOrder",
-    "GetStatus",
-    "SetRoot",
-    "AddIgnoredPath"
-}
+local lifecycleFunctions:{LifeCycleFunction} = {
+    {
+        RunAsync = false,
+        Name = "Load",
+        Priority = 1
+    }, 
 
-const AllowAfterStart = {
-    "GetStatus"
+    {
+        RunAsync = false,
+        Name = "Init",
+        Priority = 2
+    },
+
+    {
+        RunAsync = true,
+        Name = "Start",
+        Priority = 3
+    }
 }
 
 local root:Folder?
@@ -167,91 +190,122 @@ function Bootloader.SetModuleOrder(moduleName:string, priority:number)
 end
 
 function Bootloader.Start(folder:Folder?)
+    if not root and folder then Bootloader.SetRoot(folder) end
     if not RunService:IsRunning() then return end
     if started then return end
     started = true
 
-    if not root and folder then
-        Bootloader.SetRoot(folder)
+    const modules = Bootloader.MapModules()
+    local loadedModules:{LoadedModule} = {}
+    local UIs = {}
+    
+    local function LoadModules()
+        local LoadReport = "\n"
+
+        for _, info in modules do
+            local sucess, module = pcall(require, info.Module)
+            table.insert(loadedModules, {
+                LoadFailed = sucess,
+                Module = module,
+                Priority = info.Priority,
+                Name = info.Name
+            })
+
+            if not sucess then
+                Output.Error(module, true, info.Name.." require")
+            elseif RunService:IsClient() then
+                table.insert(UIs, module)
+            end
+
+            LoadReport ..= "["..info.Name.."] ".. (sucess and "LOADED ✅" or "FAILED ❌").."\n"
+        end
+
+        Output.Log("Requires report:"..LoadReport)
+        table.sort(loadedModules, function(a0:LoadedModule, a1:LoadedModule): boolean  
+            return a0.Priority > a1.Priority
+        end)
     end
+    
+    local function Execute(funcName:string, runAsync:boolean?)
+        local DiagnosticReport = "\n"
+        local modulesCount = 0
+        local executed = 0
+        local loadedAll = false
+        local reported = false
 
-    Network.Init()
-    const Modules = Bootloader.MapModules()
-    local uiModules = {}
-
-    if not Modules then return end
-    for _, info in Modules do
-        debug.profilebegin(info.Name.. " require")
-        local requireSuccess, module = pcall(require, info.Module)
-
-        --warn("require "..info.Name)
-        if not requireSuccess then
-            Output.Error(module, true, info.Name.." require")
-            debug.profileend()
-            continue
+        local function LogAsync()
+            if not runAsync then return end
+            if reported then return end
+            if executed == modulesCount and DiagnosticReport ~= "\n" then
+                Output.Log("'"..funcName.."' report:"..DiagnosticReport)
+                reported = true
+            end
         end
 
-        if typeof(module) ~= "table" then 
-            debug.profileend()
-            continue
-        end
+        for _, info in loadedModules do
+            if typeof(info.Module) ~= "table" then continue end
+            if typeof(info.Module[funcName]) ~= "function" then continue end
+            if info.LoadFailed == false then return end
 
-        debug.profileend()
+            if runAsync then
+                modulesCount += 1
+                local thread:thread?
 
-        if module.Load and typeof(module.Load) == "function" then
-            debug.profilebegin(info.Name.. " load")
-            local success, errmsg = pcall(module.Load)
+                task.spawn(function()
+                    local sucess, errorMessage = pcall(info.Module[funcName])
+                    
+                    if not sucess then
+                        Output.Warn(errorMessage, info.Name.." '"..funcName.."'")
+                    end
 
-            if not success then
-                Output.Error(errmsg, true, info.Name.." 'Load'")
-                debug.profileend()
-                continue
-            end 
+                    DiagnosticReport ..= "["..info.Name.."] ".. (sucess and "SUCESS ✅" or "FAILED ❌").."\n"
+                    executed += 1
 
-            debug.profileend()
-        end
+                    if thread then
+                        ThreadKiller(thread)
+                    end
 
-        if module.Start and typeof(module.Start) == "function" then
-            debug.profilebegin(info.Name.. " start")
-            local success, errmsg = pcall(module.Start)
+                    if modulesCount == executed and loadedAll and not reported then
+                        reported = true
+                        Output.Log("'"..funcName.."' report:"..DiagnosticReport)
+                    end
+                end)
 
-            if not success then
-                Output.Error(errmsg, true, info.Name.." 'Start'")
-                debug.profileend()
+                thread = task.delay(5, function()
+                    DiagnosticReport ..= "["..info.Name.."] ".. "TOOK TOO LONG ❗\n"
+                    executed += 1
+                    thread = nil
+                    LogAsync()
+                end)
+                
                 continue
             end
 
-            debug.profileend()
+            local sucess, errorMessage = pcall(info.Module[funcName])
+            if not sucess then
+                Output.Warn(errorMessage, info.Name.." '"..funcName.."'")
+            end
+
+            DiagnosticReport ..= "["..info.Name.."] ".. (sucess and "SUCESS ✅" or "FAILED ❌").."\n"
         end
 
-        if module.Init and typeof(module.Init) == "function" then
-            task.spawn(function()
-                debug.profilebegin(info.Name.. "init")
-                local success, errmsg = pcall(module.Init)
-
-                if not success then
-                    Output.Error(errmsg, true, info.Name.." 'Init'")
-                    debug.profileend()
-                    return
-                end
-
-                debug.profileend()
-            end)
-        end
-
-        if module.Build and typeof(module.Build) == "table" then
-            table.insert(uiModules, module)
+        loadedAll = true
+        LogAsync()
+        if DiagnosticReport ~= "\n" and not runAsync then
+            Output.Log("'"..funcName.."' report:"..DiagnosticReport)
         end
     end
-
-    task.defer(function()
-        if RunService:IsClient() then
-            Bootloader.StartUIs(uiModules::any)
-        end
-    end)
+    
+    Network.Origin.Init()
+    LoadModules()
+    for _, info in lifecycleFunctions do
+        Execute(info.Name, info.RunAsync)
+    end
+   
+    Bootloader.StartUIs(UIs::any)
 end
 
-function Bootloader.StartUIs(uiModules:{[number]:{Build:Interface.ClassType, Name:string?}})
+function Bootloader.StartUIs(uiModules:{{Build:Interface.ClassType, Name:string?}})
     if RunService:IsServer() then return end
     if not RunService:IsRunning() then return end
     if uiStarted then return end
@@ -277,14 +331,17 @@ function Bootloader.StartUIs(uiModules:{[number]:{Build:Interface.ClassType, Nam
             local AllInterfaces = {}
 
             for _, module in uiModules do
+                if not module.Build then continue end
                 local moduleInterface = module.Build
+                local gui = moduleInterface._Instance
                 moduleInterface:Execute()
 
-                if not moduleInterface._Instance then
+                if not gui then
                     WaitFor(function(instance)
                         if typeof(moduleInterface._Instance) ~= "Instance" then return end
-                        moduleInterface._Instance.Name = module.Name or moduleInterface._Instance.ClassName
-                        moduleInterface._Instance.Parent = screeGui
+                        gui = moduleInterface._Instance
+                        gui.Name = module.Name or gui.ClassName
+                        gui.Parent = screeGui
                     end, moduleInterface._Instance, 2)
                     :OnTimeout(function()
                         Output.Warn("the interface took too long to load", "Bootloader")
@@ -293,9 +350,9 @@ function Bootloader.StartUIs(uiModules:{[number]:{Build:Interface.ClassType, Nam
                     continue
                 end
                 
-                if moduleInterface._Instance:IsA("GuiBase2d") then
-                    moduleInterface._Instance.Name = module.Name or moduleInterface._Instance.ClassName
-                    table.insert(AllInterfaces, moduleInterface._Instance)
+                if gui:IsA("GuiBase2d") then
+                    gui.Name = module.Name or gui.ClassName
+                    table.insert(AllInterfaces, gui)
                 end
             end
         
@@ -307,17 +364,10 @@ function Bootloader.StartUIs(uiModules:{[number]:{Build:Interface.ClassType, Nam
     
 end
 
-return setmetatable({}, {
-    __index = function(_, index):any?
-        if started and not table.find(AllowAfterStart, index) then
-            Output.Warn("Bootloader has already started")
-            return 
-        end
-
-        if not table.find(PublicFunctions, index) then
-            return
-        end
-        
-        return Bootloader[index]
-    end
-})
+return AllowList.Expose(Bootloader, false, {
+    "Start",
+    "SetModuleOrder",
+    "GetStatus",
+    "SetRoot",
+    "AddIgnoredPath"
+}) :: AllowList.Exposed<typeof(Bootloader), any>

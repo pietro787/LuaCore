@@ -1,7 +1,5 @@
-export type Network = {
-    GenerateOrder:(root:Folder?) -> (),
-    SetNetworkRoot:(folder:Folder) -> (), 
-    OnStart:(callback:()->()) -> ()
+type EventConnection = {
+
 }
 
 local Network = {}
@@ -9,8 +7,11 @@ local Network = {}
 local RunService = game:GetService("RunService")
 
 local Output = require("./Output")
+local AllowList = require("./Utils/AllowList")
+local Types = require("./Utils/Types")
 
 local loadOrder:{string} = {}
+
 local callbacks = {}
 local loaded = false
 
@@ -63,6 +64,10 @@ function Network.SetNetworkRoot(folder:Folder)
 
     rootFolder = folder
 end
+
+function Network.GetRootFromServer()
+    
+end 
 
 function Network.OnStart(callback)
     table.insert(callbacks, callback)
@@ -144,4 +149,4 @@ function Network.Init()
     end
 end
 
-return Network
+return AllowList.Expose(Network, true, {"Init"}) :: AllowList.Exposed<typeof(Network), Types.Network>

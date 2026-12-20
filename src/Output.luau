@@ -1,26 +1,41 @@
 local Output = {}
 
-local RunService = game:GetService("RunService")
+const RunService = game:GetService("RunService")
 
-const Preset = RunService:IsServer() and "SERVER" or "CLIENT"
+const executionContext = RunService:IsServer() and "SERVER" or "CLIENT"
+Output.Debug = false
+
+local function GetBody(callerName:string, msg:string, logType:"warn"|"error"|"log"):string
+    return (callerName and ((callerName or "") .." "..logType..", ") or "").. msg
+end
+
+function Output.Log(...)
+    if not Output.Debug then return end
+    print("[LUACORE-"..executionContext.."]", ...)
+end
 
 function Output.Warn(msg:string, callerName:string?)
-    local body = (callerName or "") .." warn, "
-	warn(debug.traceback("[LUACORE-"..Preset.."] ".. (callerName and body or "").. msg))
+    local body = GetBody(callerName, msg, "warn")
+	warn("[LUACORE-"..executionContext.."] ".. body)
 end
 
 function Output.Error(msg:string, fake:boolean?, callerName:string?)
-    local body = (callerName or "") .." error, "
+    local body = GetBody(callerName, msg, "error")
 	
     if fake then
         task.spawn(function()
-            error("[LUACORE-"..Preset.."] ".. (callerName and body or "").. msg)
+            error("[LUACORE-"..executionContext.."] ".. body)
         end)
 
         return
 	end
 
-   error(debug.traceback("[LUACORE-"..Preset.."] ".. (callerName and body or "").. msg))
+   error("[LUACORE-"..executionContext.."] ".. body)
+end
+
+function Output.Assert(condition:boolean, msg:string, callername:string)
+    if condition then return end
+    Output.Error(msg, false, callername)
 end
 
 return Output
