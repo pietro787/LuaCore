@@ -1,11 +1,12 @@
 local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
+
 local Types = require("./Utils/Types")
 local ComponentSetup = require("./Classes/ComponentSetup")
 local Output = require("./Output")
 
 type ComponentInfo = {
-    Component:Types.Component<Instance>,
+    Component:Types.Component<Instance, {}>,
     ComponentSetup:ComponentSetup.ClassType,
     Connections:{RBXScriptConnection}
 }
@@ -15,11 +16,11 @@ local TagDefinition = {}
 local cache:{[string]:ComponentInfo} = {}
 local extensions = {}
 
-local function GetClass():Types.Component<Instance>
+local function GetClass():Types.Component<Instance, {}>
     local protected = {"__extend", "__tag"}
     local data = {}
 
-    return (setmetatable({}, {
+    return setmetatable({}, {
         __index = function(_, index)
             return data[index]
         end,
@@ -28,10 +29,10 @@ local function GetClass():Types.Component<Instance>
             if table.find(protected, index) and data[index] ~= nil then return end
             data[index] = value
         end
-    })::any)::Types.Component<Instance>
+    })::any
 end
 
-local function CallHook(component:Types.Component<Instance>, hookName:string)
+local function CallHook(component:Types.Component<Instance, {}>, hookName:string)
    local extend = component.__extend
    if extend then
         CallHook(extensions[extend], hookName)

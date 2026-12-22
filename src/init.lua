@@ -8,7 +8,7 @@ local Output = require("@self/Output")
 local Events = require("@self/Events")
 local TagDefinition = require("@self/TagDefinition")
 
-export type Component<T> = Types.Component<T>
+export type Component<T, P> = Types.Component<T, P>
 type Call = { __call: (self: any, folder: Folder?) -> () }
 type LuaCoreType = setmetatable<typeof(LuaCore) & Types.Network & Bootloader.PublicFunctions & typeof(Events.GetList()), Call>
 

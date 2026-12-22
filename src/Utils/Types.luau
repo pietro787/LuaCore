@@ -1,11 +1,9 @@
 --!strict
 type Context = "SERVER"|"CLIENT"|"SHARED"
-export type Component<T> = {
-    OnInit:((Component<T>) -> ())?,
-    OnStart:((Component<T>) -> ())?,
-    OnDestroy:((Component<T>) -> ())?,
+export type Component<T, P> = {
     Instance:T,
-}
+	[string]:(Component<T, P>) -> ()
+} & P
 
 export type Network = {
     GenerateOrder:(root:Folder?) -> (),
@@ -25,23 +23,6 @@ export type Interface = {
     BuildFunction:() -> (),
     ClassType:{}
 }
-
-export type ComponentSetup<T> = {
-    new:() -> (ComponentSetup<T>),
-    IsA:(ComponentSetup<T>, className:string) -> (ComponentSetup<T>),
-    Context:(ComponentSetup<T>, side:Context) -> (ComponentSetup<T>),
-    Extend:(ComponentSetup<T>, class:string) -> (ComponentSetup<T>),
-    Create:(ComponentSetup<T>) -> (Component<T>),
-    Extension:(ComponentSetup<T>) -> (ComponentSetup<T>),
-    
-    ParentClass:string,
-    ClassTypes:{string},
-    Environment:Context,
-    IsExtension:boolean,
-    __finished:boolean,
-    __callback:(() -> (Component<T>))?,
-    __index:ComponentSetup<T>
-} 
 
 export type Instances = {
 	Instance: Instance,
@@ -162,31 +143,29 @@ export type Instances = {
 	BlockMesh:BlockMesh
 }
 
-export type function ParaTabela(list: type, instances:type)
-	local names = if list:is("union") then list:components() else {list}
-	local result = types.unionof()
-	local added = 0
+export type TypedSetup<T> = {
+	IsA:<S>(S, className:keyof<Instances>) -> (S),
+    Context:<S>(S, side:Context) -> (TypedSetup<T>),
+    Extend:<S>(S, class:string) -> (TypedSetup<T>),
+    Create:<P, S>(S, props:P) -> (Component<T, P>),
+    Extension:<S>(S) -> (S),
+}
 
-	for _, classType in names do
-		if not classType:is("singleton") then continue end
-		if typeof(classType:value()) ~= "string" then continue end
+export type ComponentSetup<T> = {
+    new:() -> (ComponentSetup<T>),
+    IsA:<I>(ComponentSetup<T>, className:I & keyof<Instances>) -> (TypedSetup<index<Instances, I>>),
+    Context:(ComponentSetup<T>, side:Context) -> (ComponentSetup<T>),
+    Extend:(ComponentSetup<T>, class:string) -> (ComponentSetup<T>),
+    Create:<P>(ComponentSetup<T>, props:P) -> (Component<T, P>),
+    Extension:(ComponentSetup<T>) -> (ComponentSetup<T>),
+    
+    ParentClass:string,
+    ClassTypes:{string},
+    Environment:Context,
+    IsExtension:boolean,
+    __finished:boolean,
+    __callback:(() -> (Component<T, {}>))?,
+    __index:ComponentSetup<T>
+} 
 
-		local class = instances:readproperty(classType)
-		if not class then continue end
-
-		added += 1
-		result = types.unionof(result, class)
-	end
-
-	if added < 1 then
-		result = instances:readproperty(types.singleton("Instance")) :: type
-	end
-
-	return result
-end
-
-local function criar<T>(lista: {read [number]: T | ""}): ParaTabela<T, Instances>
-	return lista :: any
-end
-
-return {criar = criar}
+return {}
