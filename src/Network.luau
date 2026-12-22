@@ -69,7 +69,7 @@ function Network.GetRootFromServer()
     
 end 
 
-function Network.OnStart(callback)
+function Network.OnNetworkStart(callback)
     table.insert(callbacks, callback)
 end
 

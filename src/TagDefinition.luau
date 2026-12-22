@@ -40,7 +40,7 @@ local function CallHook(component:Types.Component<Instance>, hookName:string)
    local hook = component[hookName]
    if typeof(hook) ~= "function" then return end
    
-   local sucess, erroMsg = pcall(hook)
+   local sucess, erroMsg = pcall(hook, component)
    if not sucess then
         Output.Warn(hookName.." error on "..component.__tag.." component, "..erroMsg)
    end
@@ -80,8 +80,23 @@ function TagDefinition.register(tagName:string):ComponentSetup.ClassType
                     return
                 end
 
+                local data = {}
+                local newObject = setmetatable({}, {
+                    __index = function(_, index)
+                        return data[index] or class[index]
+                    end,
+
+                    __newindex = function(_, index, value)
+                        data[index] = value
+                    end
+                })
+
+                CallHook(newObject, "OnInit")
+                CallHook(newObject, "OnStart")
                 instance.Destroying:Once(function()
-                    CallHook(class, "OnDestroy")
+                    CallHook(newObject, "OnDestroy")
+                    data = nil
+                    newObject = nil
                 end)
             end)
 
@@ -97,7 +112,7 @@ function TagDefinition.register(tagName:string):ComponentSetup.ClassType
         class.__tag = tagName
         ComponentSetup.__callback = nil
 
-        return class :: Types.Component<keyof<typeof(ComponentSetup.ClassTypes)>>
+        return class
     end
 
     return ComponentSetup

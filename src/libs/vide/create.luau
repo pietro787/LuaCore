@@ -83,8 +83,10 @@ type function Properties(instance: type?)
             if connector then
                 local params = connector:parameters().head
                 if not params then continue end
+                
                 local listener = params[2]
                 if not listener then continue end
+
                 properties:setproperty(i, types.optional(listener))
             elseif v.write then
                 properties:setproperty(i, types.optional(types.unionof(

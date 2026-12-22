@@ -8,11 +8,9 @@ local Output = require("@self/Output")
 local Events = require("@self/Events")
 local TagDefinition = require("@self/TagDefinition")
 
-type LuaCoreType = typeof(LuaCore)
-& Types.Network 
-& Bootloader.PublicFunctions 
-& typeof(Events.GetList())
-& (folder:Folder?) -> ()
+export type Component<T> = Types.Component<T>
+type Call = { __call: (self: any, folder: Folder?) -> () }
+type LuaCoreType = setmetatable<typeof(LuaCore) & Types.Network & Bootloader.PublicFunctions & typeof(Events.GetList()), Call>
 
 local function CreateLuaCore() : LuaCoreType
     return setmetatable(LuaCore, {
@@ -48,7 +46,7 @@ function LuaCore:ToggleDebug()
     Output.Debug = not Output.Debug
 end
 
-function LuaCore:Tag(tagName:string):Types.ComponentSetup
+function LuaCore:Tag(tagName:string)
     return TagDefinition.register(tagName)
 end
 

@@ -1,8 +1,9 @@
 local LuaCore = require("../src")
-local Torreta = LuaCore:Tag("Torreta")
--- Pq torreta é "never"?
 
---[[
+local Torreta = LuaCore:Tag("Torreta"):IsA("Part"):Create()
+Torreate.FireRate = 15
+Torreta = Torreta :: LuaCore.Component<Part> & typeof(Torreta)
 
-function LuaCore:Tag(((folder: Folder?) -> ()) & EventsList & Network & PublicFunctions & { CreateUI: (*CYCLE*, callback: (() -> ()) -> GuiBase2d, vide: any) -> ClassType, Tag: (*CYCLE*, tagName: string) -> ComponentSetup }, tagName: string): ComponentSetup
-]]
+function Torreta.OnStart()
+
+end

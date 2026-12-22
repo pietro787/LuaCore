@@ -1,6 +1,6 @@
 --!strict
 local Types = require("../Utils/Types")
-export type ClassType = Types.ComponentSetup
+export type ClassType = Types.ComponentSetup<Instance>
 
 local ComponentSetup = {} :: ClassType
 ComponentSetup.__index = ComponentSetup
