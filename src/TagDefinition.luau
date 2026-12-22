@@ -1,15 +1,18 @@
+local CollectionService = game:GetService("CollectionService")
+local RunService = game:GetService("RunService")
 local Types = require("./Utils/Types")
 local ComponentSetup = require("./Classes/ComponentSetup")
 local Output = require("./Output")
 
 type ComponentInfo = {
     Component:Types.Component<Instance>,
-    ComponentSetup:ComponentSetup.ClassType
+    ComponentSetup:ComponentSetup.ClassType,
+    Connections:{RBXScriptConnection}
 }
 
 local TagDefinition = {}
 
-local cache = {}
+local cache:{[string]:ComponentInfo} = {}
 local extensions = {}
 
 local function GetClass():Types.Component<Instance>
@@ -43,40 +46,61 @@ local function CallHook(component:Types.Component<Instance>, hookName:string)
    end
 end
 
-function TagDefinition.register(tagName:string)
-    if cache[tagName] then return cache[tagName] end
+function TagDefinition.register(tagName:string):ComponentSetup.ClassType
+    if cache[tagName] then return cache[tagName].ComponentSetup end
     
     local ComponentSetup = ComponentSetup.new(tagName)
     local class = GetClass()
 
     ComponentSetup.__callback = function()
+        local IsServer = ComponentSetup.Environment == "SERVER"
+        local IsShared = ComponentSetup.Environment == "SHARED"
+
+        if not IsShared then
+            if IsServer and not RunService:IsServer() then return end
+            if not IsServer and not RunService:IsClient() then return end
+        end
+        
         if ComponentSetup.ParentClass then
             class.__extend = ComponentSetup.ParentClass
         end
 
         if not ComponentSetup.IsExtension then
+            local C1 = CollectionService.GetInstanceAddedSignal(tagName):Connect(function(instance: Instance)
+                local ok = next(ComponentSetup.ClassTypes) == nil
+
+                for _, className in ComponentSetup.ClassTypes do
+                    if instance:IsA(className) then
+                        ok = true
+                        break
+                    end
+                end
+
+                if not ok then
+                    return
+                end
+
+                instance.Destroying:Once(function()
+                    CallHook(class, "OnDestroy")
+                end)
+            end)
+
             cache[tagName] = {
                 ComponentSetup = ComponentSetup,
-                Component = class
+                Component = class,
+                Connections = {C1}
             }
         else
-            extensions[tagName]  = class
+            extensions[tagName] = class
         end
 
         class.__tag = tagName
         ComponentSetup.__callback = nil
-        return class
+
+        return class :: Types.Component<keyof<typeof(ComponentSetup.ClassTypes)>>
     end
 
-
     return ComponentSetup
-end
-
-function TagDefinition.OnComponent(tagName:string)
-    if not cache[tagName] then return end
-    
-    local info = cache[tagName]
-    
 end
 
 function TagDefinition.Init()

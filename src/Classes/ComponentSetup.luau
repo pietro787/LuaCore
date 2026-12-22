@@ -1,25 +1,6 @@
 --!strict
 local Types = require("../Utils/Types")
-type Context = "SERVER"|"CLIENT"
-type Configs = {
-    ParentClass:string,
-    ClassTypes:{string},
-    Environment:Context,
-    IsExtension:true
-}
-
-export type ClassType = {
-    new:() -> (ClassType),
-    IsA:(ClassType, className:string) -> (ClassType),
-    Context:(ClassType, side:Context) -> (ClassType),
-    Extend:(ClassType, class:string) -> (ClassType),
-    Create:(ClassType) -> (Types.Component<Instance>),
-    Extension:(ClassType) -> (ClassType),
-
-    __finished:boolean,
-    __callback:(() -> (Types.Component<Instance>))?,
-    __index:ClassType
-} & Configs
+export type ClassType = Types.ComponentSetup
 
 local ComponentSetup = {} :: ClassType
 ComponentSetup.__index = ComponentSetup

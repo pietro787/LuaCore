@@ -1,3 +1,5 @@
+--!strict
+type Context = "SERVER"|"CLIENT"|"SHARED"
 export type Component<T> = {
     OnInit:(() -> ())?,
     OnStart:(() -> ())?,
@@ -23,5 +25,22 @@ export type Interface = {
     BuildFunction:() -> (),
     ClassType:{}
 }
+
+export type ComponentSetup = {
+    new:() -> (ComponentSetup),
+    IsA:(ComponentSetup, className:string) -> (ComponentSetup),
+    Context:(ComponentSetup, side:Context) -> (ComponentSetup),
+    Extend:(ComponentSetup, class:string) -> (ComponentSetup),
+    Create:(ComponentSetup) -> (Component<Instance>),
+    Extension:(ComponentSetup) -> (ComponentSetup),
+    
+    ParentClass:string,
+    ClassTypes:{string},
+    Environment:Context,
+    IsExtension:boolean,
+    __finished:boolean,
+    __callback:(() -> (Component<Instance>))?,
+    __index:ComponentSetup
+} 
 
 return {}

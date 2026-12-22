@@ -6,11 +6,9 @@ local Network = require("@self/Network")
 local Types = require("@self/Utils/Types")
 local Output = require("@self/Output")
 local Events = require("@self/Events")
+local TagDefinition = require("@self/TagDefinition")
 
-type LuaCoreType = {
-    CreateUI:(LuaCoreType, callback:Interface.BuildFunction, vide:any) -> (Interface.ClassType),
-    Tag:(LuaCoreType, tagName:string) -> (),
-} 
+type LuaCoreType = typeof(LuaCore)
 & Types.Network 
 & Bootloader.PublicFunctions 
 & typeof(Events.GetList())
@@ -42,7 +40,7 @@ local function CreateLuaCore() : LuaCoreType
     }) :: LuaCoreType
 end
 
-function LuaCore:CreateUI(callback, vide)
+function LuaCore:CreateUI(callback:Interface.BuildFunction, vide:any):Interface.ClassType
     return Interface.new(vide):Create(callback)
 end
 
@@ -50,8 +48,8 @@ function LuaCore:ToggleDebug()
     Output.Debug = not Output.Debug
 end
 
--- Bootloade vai dar require nos modules de UI
--- Dps de dar os requires eles vão chamar "NewInterface"
--- Dps começa a criar as UIs
+function LuaCore:Tag(tagName:string):Types.ComponentSetup
+    return TagDefinition.register(tagName)
+end
 
 return CreateLuaCore()
