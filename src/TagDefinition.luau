@@ -16,6 +16,20 @@ local TagDefinition = {}
 local cache:{[string]:ComponentInfo} = {}
 local extensions = {}
 
+local function IsA(classTypes:{string}, instance:Instance):boolean
+    if next(classTypes) == nil then return true end
+    local ok = false
+
+    for _, className in classTypes do
+        if instance:IsA(className) then
+            ok = true
+            break
+        end
+    end
+
+    return ok
+end
+
 local function GetClass():Types.Component<Instance, {}>
     local protected = {"__extend", "__tag"}
     local data = {}
@@ -50,36 +64,25 @@ end
 function TagDefinition.register(tagName:string):ComponentSetup.ClassType
     if cache[tagName] then return cache[tagName].ComponentSetup end
     
-    local ComponentSetup = ComponentSetup.new(tagName)
+    local CurrentSetup = ComponentSetup.new(tagName)
     local class = GetClass()
 
-    ComponentSetup.__callback = function()
-        local IsServer = ComponentSetup.Environment == "SERVER"
-        local IsShared = ComponentSetup.Environment == "SHARED"
+    CurrentSetup.__callback = function()
+        local IsServer = CurrentSetup.Environment == "SERVER"
+        local IsShared = CurrentSetup.Environment == "SHARED"
 
         if not IsShared then
             if IsServer and not RunService:IsServer() then return end
             if not IsServer and not RunService:IsClient() then return end
         end
         
-        if ComponentSetup.ParentClass then
-            class.__extend = ComponentSetup.ParentClass
+        if CurrentSetup.ParentClass then
+            class.__extend = CurrentSetup.ParentClass
         end
 
-        if not ComponentSetup.IsExtension then
-            local C1 = CollectionService.GetInstanceAddedSignal(tagName):Connect(function(instance: Instance)
-                local ok = next(ComponentSetup.ClassTypes) == nil
-
-                for _, className in ComponentSetup.ClassTypes do
-                    if instance:IsA(className) then
-                        ok = true
-                        break
-                    end
-                end
-
-                if not ok then
-                    return
-                end
+        if not CurrentSetup.IsExtension then
+            local function OnInstance(instance:Instance)
+                if not IsA(CurrentSetup.ClassTypes, instance) then return end
 
                 local data = {}
                 local newObject = setmetatable({}, {
@@ -99,10 +102,18 @@ function TagDefinition.register(tagName:string):ComponentSetup.ClassType
                     data = nil
                     newObject = nil
                 end)
+            end
+
+            local C1 = CollectionService.GetInstanceAddedSignal(tagName):Connect(function(instance: Instance)
+                OnInstance(instance)
             end)
 
+            for _, instance in CollectionService:GetTagged(tagName) do
+                OnInstance(instance)
+            end
+
             cache[tagName] = {
-                ComponentSetup = ComponentSetup,
+                CurrentSetup = CurrentSetup,
                 Component = class,
                 Connections = {C1}
             }
@@ -111,12 +122,12 @@ function TagDefinition.register(tagName:string):ComponentSetup.ClassType
         end
 
         class.__tag = tagName
-        ComponentSetup.__callback = nil
+        CurrentSetup.__callback = nil
 
         return class
     end
 
-    return ComponentSetup
+    return CurrentSetup
 end
 
 function TagDefinition.Init()
